@@ -149,7 +149,7 @@ function lockPiece() {
     let locked = false;
     
     // First check if this was a T-Spin
-    const isT Spin = checkTSpin(currentPiece, shape);
+    const isTSpin = checkTSpin(currentPiece, shape);
     
     for (let r = 0; r < shape.length; r++) {
         for (let c = 0; c < shape[r].length; c++) {
