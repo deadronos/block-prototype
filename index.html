@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>7-Bag Randomizer — Block Prototype</title>
+  <style>
+    :root {
+      --bg: #0f0f13;
+      --surface: #1a1a24;
+      --border: #2e2e42;
+      --text: #e0e0f0;
+      --muted: #7070a0;
+      --accent: #7c5cfc;
+      --i: #00d4ff; --o: #ffd000; --t: #a000ff; --j: #0052ff;
+      --l: #ff8c00; --s: #00d400; --z: #ff2b2b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Courier New', monospace;
+      min-height: 100vh;
+      padding: 2rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      color: var(--accent);
+      margin-bottom: 0.25rem;
+      letter-spacing: 0.05em;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-bottom: 2rem;
+    }
+
+    .panels {
+      display: flex;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 900px;
+      width: 100%;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem;
+      flex: 1 1 280px;
+    }
+
+    .panel h2 {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.5rem;
+    }
+
+    /* Piece display */
+    .current-piece {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 120px;
+      font-size: 3.5rem;
+      font-weight: bold;
+      border-radius: 6px;
+      border: 2px solid transparent;
+      margin-bottom: 1rem;
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+      background: rgba(255,255,255,0.03);
+    }
+
+    .controls {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      padding: 0.5rem 1rem;
+      font-family: inherit;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.8; }
+    button.secondary {
+      background: var(--border);
+      color: var(--text);
+    }
+
+    /* Bag preview */
+    .bag-slots {
+      display: flex;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.5rem;
+    }
+
+    .bag-slot {
+      width: 32px;
+      height: 32px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.7rem;
+      font-weight: bold;
+      background: rgba(255,255,255,0.04);
+    }
+
+    .bag-empty {
+      color: var(--muted);
+      font-size: 0.75rem;
+      margin-bottom: 0.5rem;
+    }
+
+    /* History */
+    .history-row {
+      display: flex;
+      gap: 3px;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+    }
+
+    .history-piece {
+      width: 22px;
+      height: 22px;
+      border-radius: 3px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.6rem;
+      font-weight: bold;
+      color: #000;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+      font-size: 0.8rem;
+    }
+    .stat {
+      background: rgba(255,255,255,0.04);
+      border-radius: 4px;
+      padding: 0.4rem 0.6rem;
+    }
+    .stat-label { color: var(--muted); font-size: 0.7rem; }
+    .stat-value { font-size: 1rem; font-weight: bold; margin-top: 0.15rem; }
+
+    /* Piece colors */
+    .piece-I { color: var(--i); border-color: var(--i); }
+    .piece-O { color: var(--o); border-color: var(--o); }
+    .piece-T { color: var(--t); border-color: var(--t); }
+    .piece-J { color: var(--j); border-color: var(--j); }
+    .piece-L { color: var(--l); border-color: var(--l); }
+    .piece-S { color: var(--s); border-color: var(--s); }
+    .piece-Z { color: var(--z); border-color: var(--z); }
+
+    .bg-I { background: var(--i); }
+    .bg-O { background: var(--o); }
+    .bg-T { background: var(--t); }
+    .bg-J { background: var(--j); }
+    .bg-L { background: var(--l); }
+    .bg-S { background: var(--s); }
+    .bg-Z { background: var(--z); }
+
+    .refill-notice {
+      color: var(--accent);
+      font-size: 0.75rem;
+      text-align: center;
+      margin-top: 0.5rem;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .refill-notice.visible { opacity: 1; }
+
+    /* Auto-play panel */
+    .auto-controls {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .speed-label {
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+    .speed-label span { color: var(--text); }
+  </style>
+</head>
+<body>
+
+  <h1>7-Bag Randomizer</h1>
+  <p class="subtitle">Industry-standard fair piece distribution for Tetris &mdash; Task 8c2e399f</p>
+
+  <div class="panels">
+
+    <!-- Current piece + controls -->
+    <div class="panel">
+      <h2>Current Piece</h2>
+      <div class="current-piece" id="currentPiece">—</div>
+      <div class="controls">
+        <button id="nextBtn">Next Piece</button>
+        <button id="resetBtn" class="secondary">Reset Bag</button>
+      </div>
+      <p class="refill-notice" id="refillNotice">↻ Bag refilled!</p>
+    </div>
+
+    <!-- Bag contents -->
+    <div class="panel">
+      <h2>Current Bag <span id="bagCount" style="color:var(--accent)">(7 remaining)</span></h2>
+      <div class="bag-slots" id="bagSlots"></div>
+      <p class="bag-empty" id="bagEmptyMsg" style="display:none">Bag is empty — refilling on next draw.</p>
+      <p class="refill-notice" id="bagRefillNotice">↻ Bag refilled!</p>
+    </div>
+
+    <!-- Auto-play -->
+    <div class="panel">
+      <h2>Auto-Play</h2>
+      <div class="auto-controls">
+        <button id="playBtn">▶ Play</button>
+        <button id="stepBtn" class="secondary">Step ×10</button>
+        <button id="stopBtn" class="secondary">■ Stop</button>
+        <span class="speed-label">Speed: <span id="speedLabel">200ms</span></span>
+      </div>
+      <div class="stats" style="margin-top:1rem">
+        <div class="stat">
+          <div class="stat-label">Bags Played</div>
+          <div class="stat-value" id="bagsPlayed">0</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Total Pieces</div>
+          <div class="stat-value" id="totalPieces">0</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div class="panel" style="flex: 1 1 100%">
+      <h2>Piece History (last 70)</h2>
+      <div class="history-row" id="historyRow"></div>
+      <div class="stats" style="margin-top:0.75rem">
+        <div class="stat">
+          <div class="stat-label">Max Consecutive</div>
+          <div class="stat-value" id="maxConsecutive">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Most Common (last 70)</div>
+          <div class="stat-value" id="mostCommon">—</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script type="module">
+    import { createBagRandomizer } from './bag-randomizer.js';
+
+    const rng = createBagRandomizer();
+    let autoTimer = null;
+    let autoSpeed = 200;
+    let bagsPlayed = 0;
+
+    // --- DOM refs ---
+    const $piece     = document.getElementById('currentPiece');
+    const $bagSlots  = document.getElementById('bagSlots');
+    const $bagCount  = document.getElementById('bagCount');
+    const $bagEmpty  = document.getElementById('bagEmptyMsg');
+    const $bagRefill = document.getElementById('bagRefillNotice');
+    const $refillNotice = document.getElementById('refillNotice');
+    const $history   = document.getElementById('historyRow');
+    const $bagsPlayed = document.getElementById('bagsPlayed');
+    const $totalPieces = document.getElementById('totalPieces');
+    const $maxConsec  = document.getElementById('maxConsecutive');
+    const $mostCommon = document.getElementById('mostCommon');
+
+    const PIECE_COLORS = {
+      I: 'piece-I', O: 'piece-O', T: 'piece-T',
+      J: 'piece-J', L: 'piece-L', S: 'piece-S', Z: 'piece-Z'
+    };
+    const BG_COLORS = {
+      I: 'bg-I', O: 'bg-O', T: 'bg-T',
+      J: 'bg-J', L: 'bg-L', S: 'bg-S', Z: 'bg-Z'
+    };
+
+    function showRefillNotice(el) {
+      el.classList.add('visible');
+      setTimeout(() => el.classList.remove('visible'), 1200);
+    }
+
+    function renderBag() {
+      const bag = rng.getBag();
+      $bagSlots.innerHTML = '';
+      bag.forEach(p => {
+        const s = document.createElement('div');
+        s.className = `bag-slot ${PIECE_COLORS[p]}`;
+        s.textContent = p;
+        $bagSlots.appendChild(s);
+      });
+      $bagCount.textContent = `(${bag.length} remaining)`;
+      $bagEmpty.style.display = bag.length === 0 ? 'block' : 'none';
+    }
+
+    function renderPiece(piece, bagLenBefore) {
+      // If bag was full (7) and is now 6, it just refilled
+      if (bagLenBefore === 7 && bag.length === 6) {
+        bagsPlayed++;
+        $bagsPlayed.textContent = bagsPlayed;
+        showRefillNotice($refillNotice);
+        showRefillNotice($bagRefill);
+      }
+      $piece.textContent = piece;
+      $piece.className = `current-piece ${PIECE_COLORS[piece]}`;
+    }
+
+    function addToHistory(piece) {
+      const el = document.createElement('div');
+      el.className = `history-piece ${BG_COLORS[piece]}`;
+      el.textContent = piece;
+      $history.appendChild(el);
+      // Keep last 70
+      while ($history.children.length > 70) {
+        $history.removeChild($history.firstChild);
+      }
+    }
+
+    function updateStats() {
+      const hist = rng.getHistory(70);
+
+      // Max consecutive (same piece repeated)
+      let maxC = 1, curC = 1;
+      for (let i = 1; i < hist.length; i++) {
+        if (hist[i] === hist[i-1]) { curC++; maxC = Math.max(maxC, curC); }
+        else curC = 1;
+      }
+      $maxConsec.textContent = hist.length ? maxC : '—';
+
+      // Most common in last 70
+      if (hist.length > 0) {
+        const freq = {};
+        hist.forEach(p => freq[p] = (freq[p] || 0) + 1);
+        const top = Object.entries(freq).sort((a,b) => b[1]-a[1])[0];
+        $mostCommon.textContent = `${top[0]} ×${top[1]}`;
+      }
+    }
+
+    function drawPiece() {
+      const bagLenBefore = rng.getBag().length;
+      const piece = rng.next();
+      $totalPieces.textContent = parseInt($totalPieces.textContent) + 1;
+      renderPiece(piece, bagLenBefore);
+      renderBag();
+      addToHistory(piece);
+      updateStats();
+    }
+
+    // --- Event handlers ---
+    document.getElementById('nextBtn').addEventListener('click', drawPiece);
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      rng.reset();
+      bagsPlayed = 0;
+      $bagsPlayed.textContent = '0';
+      $history.innerHTML = '';
+      $totalPieces.textContent = '0';
+      $maxConsec.textContent = '—';
+      $mostCommon.textContent = '—';
+      renderBag();
+      $piece.textContent = '—';
+      $piece.className = 'current-piece';
+    });
+    document.getElementById('stepBtn').addEventListener('click', () => {
+      for (let i = 0; i < 10; i++) drawPiece();
+    });
+
+    let playing = false;
+    const playBtn = document.getElementById('playBtn');
+    const stopBtn = document.getElementById('stopBtn');
+
+    function startAuto() {
+      if (autoTimer) return;
+      playing = true;
+      playBtn.textContent = '⏸ Pause';
+      autoTimer = setInterval(drawPiece, autoSpeed);
+    }
+    function stopAuto() {
+      if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+      playing = false;
+      playBtn.textContent = '▶ Play';
+    }
+
+    playBtn.addEventListener('click', () => playing ? stopAuto() : startAuto());
+    stopBtn.addEventListener('click', stopAuto);
+
+    // Keyboard shortcut
+    document.addEventListener('keydown', e => {
+      if (e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); drawPiece(); }
+      if (e.key === 'r' || e.key === 'R') {
+        document.getElementById('resetBtn').click();
+      }
+    });
+
+    // Initial render
+    renderBag();
+  </script>
+</body>
+</html>
