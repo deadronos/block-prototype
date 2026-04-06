@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Block Game — Mobile Tetris</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --btn-size: 60px;
+      --opacity: 0.7;
+      --bg: #0a0a0f;
+      --panel-bg: rgba(20, 20, 35, 0.85);
+      --accent: #00d4ff;
+      --accent2: #ff2d78;
+      --text: #e8e8f0;
+      --grid-line: rgba(255,255,255,0.06);
+      --cell-size: min(4vw, 28px);
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Courier New', monospace;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #game-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+      padding: 8px;
+      gap: 8px;
+    }
+
+    #top-bar {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      font-size: 12px;
+      width: 100%;
+      max-width: 400px;
+      justify-content: space-between;
+    }
+
+    .stat { display: flex; flex-direction: column; align-items: center; }
+    .stat-label { font-size: 9px; opacity: 0.6; text-transform: uppercase; letter-spacing: 1px; }
+    .stat-value { font-size: 18px; font-weight: bold; color: var(--accent); }
+
+    /* Canvas container */
+    #board-container {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+
+    #game-canvas {
+      display: block;
+      image-rendering: pixelated;
+    }
+
+    #next-container {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+    }
+
+    #next-canvas { display: block; }
+
+    /* Touch Controls Overlay */
+    #touch-controls {
+      display: none;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    #touch-controls.visible { display: block; }
+
+    .ctrl-btn {
+      position: absolute;
+      pointer-events: all;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      cursor: pointer;
+      transition: background 0.1s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .ctrl-btn:active { opacity: 0.5; }
+
+    #btn-up {
+      background: rgba(0, 212, 255, var(--opacity));
+      width: var(--btn-size);
+      height: var(--btn-size);
+      bottom: calc(var(--btn-size) * 2 + 20px);
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    #btn-left {
+      background: rgba(0, 212, 255, var(--opacity));
+      width: var(--btn-size);
+      height: var(--btn-size);
+      bottom: calc(var(--btn-size) + 10px);
+      left: calc(50% - var(--btn-size) - 8px);
+      transform: translateX(-50%);
+    }
+    #btn-right {
+      background: rgba(0, 212, 255, var(--opacity));
+      width: var(--btn-size);
+      height: var(--btn-size);
+      bottom: calc(var(--btn-size) + 10px);
+      left: calc(50% + 8px);
+      transform: translateX(-50%);
+    }
+    #btn-down {
+      background: rgba(0, 212, 255, var(--opacity));
+      width: var(--btn-size);
+      height: var(--btn-size);
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    #btn-rotate {
+      background: rgba(255, 45, 120, var(--opacity));
+      width: var(--btn-size);
+      height: var(--btn-size);
+      bottom: calc(var(--btn-size) + 10px);
+      right: calc(50% + 8px);
+      transform: translateX(50%);
+    }
+    #btn-drop {
+      background: rgba(255, 45, 120, var(--opacity));
+      width: var(--btn-size);
+      height: calc(var(--btn-size) * 1.5);
+      bottom: 10px;
+      right: calc(50% + 8px);
+      transform: translateX(50%);
+    }
+
+    /* Joystick / D-pad ring */
+    #dpad-zone {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(var(--btn-size) * 3 + 24px);
+      height: calc(var(--btn-size) * 3 + 30px);
+      pointer-events: none;
+    }
+
+    /* Settings panel */
+    #settings-btn {
+      position: fixed;
+      top: 8px;
+      right: 8px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: var(--text);
+      font-size: 16px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      z-index: 200;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #settings-panel {
+      display: none;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: var(--panel-bg);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 16px;
+      padding: 24px;
+      z-index: 300;
+      min-width: 280px;
+      max-width: 90vw;
+    }
+
+    #settings-panel.open { display: block; }
+
+    #settings-panel h3 {
+      margin-bottom: 16px;
+      color: var(--accent);
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+
+    .setting-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      font-size: 13px;
+    }
+
+    .setting-row label { opacity: 0.8; }
+
+    .setting-row input[type="range"] {
+      width: 120px;
+      accent-color: var(--accent);
+    }
+
+    .setting-row select {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: var(--text);
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-family: inherit;
+    }
+
+    .close-btn {
+      margin-top: 8px;
+      width: 100%;
+      padding: 10px;
+      background: var(--accent);
+      color: #000;
+      border: none;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    /* Overlay for menus */
+    #overlay {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      z-index: 150;
+    }
+
+    #overlay.visible { display: flex; }
+
+    #overlay h1 {
+      font-size: 28px;
+      color: var(--accent);
+      letter-spacing: 4px;
+      text-transform: uppercase;
+    }
+
+    #overlay p {
+      font-size: 13px;
+      opacity: 0.7;
+      text-align: center;
+      max-width: 280px;
+    }
+
+    .overlay-btn {
+      padding: 12px 36px;
+      background: var(--accent);
+      color: #000;
+      border: none;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      letter-spacing: 1px;
+    }
+
+    /* Ghost piece indicator line */
+    #ghost-line {
+      position: absolute;
+      left: 0; right: 0;
+      height: 1px;
+      background: rgba(0,212,255,0.3);
+      pointer-events: none;
+      display: none;
+    }
+
+    /* Lines cleared animation */
+    @keyframes line-flash {
+      0% { background: rgba(0,212,255,0.8); }
+      100% { background: transparent; }
+    }
+  </style>
+</head>
+<body>
+<div id="game-wrapper">
+  <div id="top-bar">
+    <div class="stat"><span class="stat-label">Score</span><span class="stat-value" id="score">0</span></div>
+    <div class="stat"><span class="stat-label">Level</span><span class="stat-value" id="level">1</span></div>
+    <div class="stat"><span class="stat-label">Lines</span><span class="stat-value" id="lines">0</span></div>
+  </div>
+
+  <div id="board-container">
+    <canvas id="game-canvas"></canvas>
+    <canvas id="next-canvas" width="80" height="80"></canvas>
+  </div>
+
+  <!-- Start / Game Over overlay -->
+  <div id="overlay" class="visible">
+    <h1 id="overlay-title">BLOCKS</h1>
+    <p id="overlay-sub">Touch controls ready.<br>Tap to play.</p>
+    <button class="overlay-btn" id="overlay-action">START</button>
+  </div>
+</div>
+
+<!-- Touch Controls -->
+<div id="touch-controls">
+  <div id="dpad-zone">
+    <div class="ctrl-btn" id="btn-up" data-action="up">▲</div>
+    <div class="ctrl-btn" id="btn-left" data-action="left">◀</div>
+    <div class="ctrl-btn" id="btn-right" data-action="right">▶</div>
+    <div class="ctrl-btn" id="btn-down" data-action="down">▼</div>
+  </div>
+  <div class="ctrl-btn" id="btn-rotate" data-action="rotate">↻</div>
+  <div class="ctrl-btn" id="btn-drop" data-action="drop">⬇↟</div>
+</div>
+
+<!-- Settings -->
+<button id="settings-btn">⚙</button>
+<div id="settings-panel">
+  <h3>Controls Settings</h3>
+  <div class="setting-row">
+    <label>Button Size</label>
+    <input type="range" id="sl-size" min="40" max="90" value="60" />
+  </div>
+  <div class="setting-row">
+    <label>Opacity</label>
+    <input type="range" id="sl-opacity" min="30" max="100" value="70" />
+  </div>
+  <div class="setting-row">
+    <label>Show D-Pad</label>
+    <select id="sel-dpad"><option value="show">Show</option><option value="hide">Hide</option></select>
+  </div>
+  <div class="setting-row">
+    <label>Controls</label>
+    <select id="sel-layout"><option value="auto">Auto</option><option value="dpad">D-Pad</option><option value="joystick">Joystick</option></select>
+  </div>
+  <div class="setting-row">
+    <label>Auto-Show on Mobile</label>
+    <select id="sel-automobile"><option value="yes">Yes</option><option value="no">No</option></select>
+  </div>
+  <button class="close-btn" id="close-settings">DONE</button>
+</div>
+
+<script>
+// ─── CONFIG ───────────────────────────────────────────────────────────────
+const COLS = 10, ROWS = 20, CELL = 28;
+const PIECES = {
+  I: { color: '#00f0f0', shape: [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]] },
+  O: { color: '#f0f000', shape: [[1,1],[1,1]] },
+  T: { color: '#a000f0', shape: [[0,1,0],[1,1,1],[0,0,0]] },
+  S: { color: '#00f000', shape: [[0,1,1],[1,1,0],[0,0,0]] },
+  Z: { color: '#f00000', shape: [[1,1,0],[0,1,1],[0,0,0]] },
+  J: { color: '#0000f0', shape: [[1,0,0],[1,1,1],[0,0,0]] },
+  L: { color: '#f0a000', shape: [[0,0,1],[1,1,1],[0,0,0]] },
+};
+const PIECE_KEYS = Object.keys(PIECES);
+
+// ─── STATE ─────────────────────────────────────────────────────────────────
+let board, current, next, score, level, lines, gameOver, paused;
+let dropTimer = 0, dropInterval = 800;
+let softDrop = false;
+let holdPiece = null, canHold = true;
+let animLines = []; // rows currently animating
+
+// ─── PERSISTENT CONFIG ──────────────────────────────────────────────────────
+let config = JSON.parse(localStorage.getItem('touchTetrisConfig') || 'null');
+if (!config) config = { btnSize: 60, opacity: 0.7, dpad: 'show', layout: 'auto', automobile: 'yes' };
+
+function applyConfig() {
+  document.documentElement.style.setProperty('--btn-size', config.btnSize + 'px');
+  document.documentElement.style.setProperty('--opacity', config.opacity);
+  document.getElementById('dpad-zone').style.display = config.dpad === 'hide' ? 'none' : 'block';
+  document.getElementById('sel-dpad').value = config.dpad;
+  document.getElementById('sel-layout').value = config.layout;
+  document.getElementById('sel-automobile').value = config.automobile;
+  document.getElementById('sl-size').value = config.btnSize;
+  document.getElementById('sl-opacity').value = config.opacity * 100;
+  localStorage.setItem('touchTetrisConfig', JSON.stringify(config));
+}
+
+// ─── CANVAS SETUP ───────────────────────────────────────────────────────────
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+const nextCanvas = document.getElementById('next-canvas');
+const nctx = nextCanvas.getContext('2d');
+
+function resizeCanvas() {
+  const maxH = window.innerHeight * 0.55;
+  const maxW = window.innerWidth * 0.55;
+  const cell = Math.min(Math.floor(maxW / COLS), Math.floor(maxH / ROWS), CELL);
+  canvas.width = COLS * cell;
+  canvas.height = ROWS * cell;
+  canvas.style.width = canvas.width + 'px';
+  canvas.style.height = canvas.height + 'px';
+  draw();
+}
+
+// ─── BOARD HELPERS ──────────────────────────────────────────────────────────
+function createBoard() {
+  return Array.from({ length: ROWS }, () => new Array(COLS).fill(null));
+}
+
+function valid(piece, px, py, shape) {
+  for (let r = 0; r < shape.length; r++)
+    for (let c = 0; c < shape[r].length; c++) {
+      if (!shape[r][c]) continue;
+      const nx = px + c, ny = py + r;
+      if (nx < 0 || nx >= COLS || ny >= ROWS) return false;
+      if (ny >= 0 && board[ny][nx]) return false;
+    }
+  return true;
+}
+
+function mergePiece() {
+  current.shape.forEach((row, r) => row.forEach((cell, c) => {
+    if (cell && current.py + r >= 0) board[current.py + r][current.pyx + c] = current.color;
+  }));
+}
+
+function rotatePiece(dir = 1) {
+  const s = current.shape;
+  const n = s.length;
+  const rot = s.map((row, r) => row.map((_, c) => dir > 0 ? s[n - 1 - c][r] : s[c][n - 1 - r]));
+  // Wall kick offsets to try
+  const kicks = [0, -1, 1, -2, 2];
+  for (const kick of kicks) {
+    if (valid(current, current.px + kick, current.py, rot)) {
+      current.shape = rot;
+      current.px += kick;
+      return;
+    }
+  }
+}
+
+function clearLines() {
+  let cleared = 0;
+  animLines = [];
+  for (let r = ROWS - 1; r >= 0; r--) {
+    if (board[r].every(c => c !== null)) {
+      animLines.push(r);
+      board.splice(r, 1);
+      board.unshift(new Array(COLS).fill(null));
+      cleared++;
+      r++; // re-check same index
+    }
+  }
+  return cleared;
+}
+
+function ghostY() {
+  let gy = current.py;
+  while (valid(current, current.px, gy + 1, current.shape)) gy++;
+  return gy;
+}
+
+// ─── PIECE SPAWN ─────────────────────────────────────────────────────────────
+function spawnPiece(key) {
+  const p = PIECES[key];
+  return {
+    key,
+    color: p.color,
+    shape: p.shape.map(r => [...r]),
+    px: Math.floor((COLS - p.shape[0].length) / 2),
+    py: 0,
+  };
+}
+
+function spawn() {
+  current = next || spawnPiece(PIECE_KEYS[Math.floor(Math.random() * PIECE_KEYS.length)]);
+  next = spawnPiece(PIECE_KEYS[Math.floor(Math.random() * PIECE_KEYS.length)]);
+  canHold = true;
+  if (!valid(current, current.px, current.py, current.shape)) {
+    gameOver = true;
+    showOverlay('GAME OVER', `Score: ${score}`, 'RETRY');
+  }
+}
+
+// ─── SCORING ─────────────────────────────────────────────────────────────────
+function addScore(cleared) {
+  const pts = [0, 100, 300, 500, 800];
+  score += (pts[cleared] || 0) * level;
+  lines += cleared;
+  level = Math.floor(lines / 10) + 1;
+  dropInterval = Math.max(100, 800 - (level - 1) * 60);
+  updateUI();
+}
+
+function updateUI() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('level').textContent = level;
+  document.getElementById('lines').textContent = lines;
+}
+
+// ─── CONTROLS ────────────────────────────────────────────────────────────────
+function moveLeft()  { if (valid(current, current.px - 1, current.py, current.shape)) current.px--; }
+function moveRight() { if (valid(current, current.px + 1, current.py, current.shape)) current.px++; }
+function moveDown()  { if (valid(current, current.px, current.py + 1, current.shape)) { current.py++; score += 1; } else lock(); }
+function hardDrop()  { while (valid(current, current.px, current.py + 1, current.shape)) { current.py++; score += 2; } lock(); }
+function doRotate()  { rotatePiece(1); }
+function doHold()    {
+  if (!canHold) return;
+  canHold = false;
+  const held = holdPiece || next;
+  holdPiece = spawnPiece(current.key);
+  current = spawnPiece(held.key);
+  next = spawnPiece(PIECE_KEYS[Math.floor(Math.random() * PIECE_KEYS.length)]);
+}
+
+function lock() {
+  mergePiece();
+  const cleared = clearLines();
+  addScore(cleared);
+  spawn();
+}
+
+// DAS / ARR auto-repeat
+let dasTimer = {}, dasActive = {};
+const DAS = 170, ARR = 50;
+
+const ACTIONS = {
+  left:  () => moveLeft(),
+  right: () => moveRight(),
+  down:  () => moveDown(),
+  up:    () => hardDrop(),
+  rotate: () => doRotate(),
+  drop:  () => hardDrop(),
+  hold:  () => doHold(),
+};
+
+function pressAction(action) {
+  ACTIONS[action]?.();
+  dasActive[action] = true;
+  dasTimer[action] = 0;
+  draw();
+}
+
+function releaseAction(action) {
+  dasActive[action] = false;
+  delete dasTimer[action];
+}
+
+// ─── TOUCH / POINTER HANDLING ────────────────────────────────────────────────
+function setupControls() {
+  const ctrlBtns = document.querySelectorAll('.ctrl-btn');
+
+  ctrlBtns.forEach(btn => {
+    const action = btn.dataset.action;
+
+    // Pointer (works for both touch + mouse)
+    btn.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      pressAction(action);
+      btn.setPointerCapture(e.pointerId);
+    });
+
+    btn.addEventListener('pointerup', e => {
+      e.preventDefault();
+      releaseAction(action);
+    });
+
+    btn.addEventListener('pointercancel', e => {
+      releaseAction(action);
+    });
+  });
+
+  // Keyboard
+  document.addEventListener('keydown', e => {
+    if (gameOver || !current) return;
+    switch (e.code) {
+      case 'ArrowLeft':  pressAction('left');  break;
+      case 'ArrowRight': pressAction('right'); break;
+      case 'ArrowDown':  softDrop = true; pressAction('down'); break;
+      case 'ArrowUp':    pressAction('rotate'); break;
+      case 'Space':      e.preventDefault(); pressAction('drop'); break;
+      case 'ShiftLeft':  case 'KeyC': pressAction('hold'); break;
+      case 'Escape': case 'KeyP': togglePause(); break;
+    }
+  });
+
+  document.addEventListener('keyup', e => {
+    switch (e.code) {
+      case 'ArrowLeft':  releaseAction('left');  break;
+      case 'ArrowRight': releaseAction('right'); break;
+      case 'ArrowDown':  softDrop = false; releaseAction('down'); break;
+    }
+  });
+
+  // Overlay click
+  document.getElementById('overlay-action').addEventListener('click', startGame);
+  document.getElementById('overlay-action').addEventListener('touchend', e => { e.preventDefault(); startGame(); });
+}
+
+// ─── GAME LOOP ───────────────────────────────────────────────────────────────
+let lastTime = 0;
+
+function gameLoop(ts) {
+  if (gameOver || paused) { draw(); requestAnimationFrame(gameLoop); return; }
+
+  const dt = ts - lastTime;
+  lastTime = ts;
+
+  // DAS auto-repeat
+  for (const action in dasActive) {
+    if (!dasActive[action]) continue;
+    dasTimer[action] = (dasTimer[action] || 0) + dt;
+    if (dasTimer[action] >= DAS) {
+      const repeats = Math.floor((dasTimer[action] - DAS) / ARR) + 1;
+      for (let i = 0; i < repeats; i++) ACTIONS[action]?.();
+      dasTimer[action] = DAS + ((dasTimer[action] - DAS) % ARR);
+    }
+  }
+
+  // Gravity
+  dropTimer += dt;
+  const interval = softDrop ? 50 : dropInterval;
+  if (dropTimer >= interval) {
+    dropTimer = 0;
+    moveDown();
+  }
+
+  updateUI();
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+function startGame() {
+  board = createBoard();
+  score = lines = 0; level = 1; dropInterval = 800;
+  gameOver = paused = false;
+  softDrop = false;
+  holdPiece = null; canHold = true;
+  dropTimer = 0;
+  current = next = null;
+  spawn();
+  hideOverlay();
+  updateUI();
+  lastTime = performance.now();
+  requestAnimationFrame(gameLoop);
+}
+
+function togglePause() {
+  if (gameOver) return;
+  paused = !paused;
+  if (paused) showOverlay('PAUSED', '', 'RESUME');
+  else hideOverlay();
+}
+
+// ─── RENDERING ───────────────────────────────────────────────────────────────
+function drawCell(ctx2, x, y, color, size, ghost = false) {
+  const padding = 1;
+  ctx2.fillStyle = ghost ? color + '33' : color;
+  ctx2.fillRect(x * size + padding, y * size + padding, size - padding * 2, size - padding * 2);
+  if (!ghost) {
+    ctx2.fillStyle = 'rgba(255,255,255,0.25)';
+    ctx2.fillRect(x * size + padding, y * size + padding, size - padding * 2, 3);
+    ctx2.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx2.fillRect(x * size + padding, y * size + size - padding - 3, size - padding * 2, 3);
+  }
+}
+
+function drawBoard() {
+  const cell = canvas.width / COLS;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 0.5;
+  for (let r = 0; r <= ROWS; r++) {
+    ctx.beginPath(); ctx.moveTo(0, r * cell); ctx.lineTo(canvas.width, r * cell); ctx.stroke();
+  }
+  for (let c = 0; c <= COLS; c++) {
+    ctx.beginPath(); ctx.moveTo(c * cell, 0); ctx.lineTo(c * cell, canvas.height); ctx.stroke();
+  }
+
+  // Board cells
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++)
+      if (board[r][c]) drawCell(ctx, c, r, board[r][c], cell);
+
+  if (!current || gameOver) return;
+
+  // Ghost piece
+  const gy = ghostY();
+  current.shape.forEach((row, r) => row.forEach((cell, c) => {
+    if (cell && gy + r >= 0) drawCell(ctx, current.px + c, gy + r, current.color, cell, true);
+  }));
+
+  // Current piece
+  current.shape.forEach((row, r) => row.forEach((cell, c) => {
+    if (cell && current.py + r >= 0) drawCell(ctx, current.px + c, current.py + r, current.color, cell);
+  }));
+}
+
+function drawNext() {
+  const cell = 18;
+  nctx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+  if (!next) return;
+  const s = next.shape;
+  const offsetX = (nextCanvas.width - s[0].length * cell) / 2;
+  const offsetY = (nextCanvas.height - s.length * cell) / 2;
+  s.forEach((row, r) => row.forEach((cell, c) => {
+    if (cell) {
+      nctx.fillStyle = next.color;
+      nctx.fillRect(offsetX + c * cell + 1, offsetY + r * cell + 1, cell - 2, cell - 2);
+      nctx.fillStyle = 'rgba(255,255,255,0.3)';
+      nctx.fillRect(offsetX + c * cell + 1, offsetY + r * cell + 1, cell - 2, 3);
+    }
+  }));
+}
+
+function drawHold() {
+  // Simple hold indicator on canvas
+}
+
+function draw() {
+  drawBoard();
+  drawNext();
+}
+
+// ─── OVERLAY ────────────────────────────────────────────────────────────────
+function showOverlay(title, sub, actionLabel) {
+  document.getElementById('overlay-title').textContent = title;
+  document.getElementById('overlay-sub').innerHTML = sub || '';
+  document.getElementById('overlay-action').textContent = actionLabel;
+  document.getElementById('overlay').classList.add('visible');
+}
+
+function hideOverlay() {
+  document.getElementById('overlay').classList.remove('visible');
+}
+
+// ─── MOBILE DETECTION ────────────────────────────────────────────────────────
+function isMobileDevice() {
+  if (config.automobile === 'no') return false;
+  return /Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+    || (navigator.maxTouchPoints && navigator.maxTouchPoints > 2);
+}
+
+// ─── SETTINGS PANEL ─────────────────────────────────────────────────────────
+function setupSettings() {
+  const panel = document.getElementById('settings-panel');
+  document.getElementById('settings-btn').addEventListener('click', () => panel.classList.toggle('open'));
+  document.getElementById('close-settings').addEventListener('click', () => panel.classList.remove('open'));
+
+  document.getElementById('sl-size').addEventListener('input', e => {
+    config.btnSize = parseInt(e.target.value);
+    applyConfig();
+  });
+
+  document.getElementById('sl-opacity').addEventListener('input', e => {
+    config.opacity = parseInt(e.target.value) / 100;
+    applyConfig();
+  });
+
+  document.getElementById('sel-dpad').addEventListener('change', e => {
+    config.dpad = e.target.value;
+    applyConfig();
+  });
+
+  document.getElementById('sel-layout').addEventListener('change', e => {
+    config.layout = e.target.value;
+    applyConfig();
+  });
+
+  document.getElementById('sel-automobile').addEventListener('change', e => {
+    config.automobile = e.target.value;
+    applyConfig();
+    document.getElementById('touch-controls').classList.toggle('visible', isMobileDevice());
+  });
+}
+
+// ─── INIT ───────────────────────────────────────────────────────────────────
+function init() {
+  applyConfig();
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+  setupControls();
+  setupSettings();
+
+  if (isMobileDevice()) {
+    document.getElementById('touch-controls').classList.add('visible');
+  }
+
+  // Show start overlay
+  showOverlay('BLOCKS', 'Mobile touch controls ready.<br>Arrow keys on desktop.', 'START');
+
+  draw();
+}
+
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "taskId": "a244ea2d-273b-4fd6-95aa-a7efd6d3aa67",
+  "productId": "543ee100-642f-4ee0-ad03-3eb78b74563c",
+  "createdAt": "2026-04-06T17:12:59.007Z",
+  "strategy": "worktree",
+  "branch": "autopilot/mobile-first-touch-controls",
+  "baseBranch": "main",
+  "baseCommit": "38abd6cdd230a96a172c593b749380b09c64a055",
+  "status": "active",
+  "isolatedPort": 4203
+}
