@@ -1,0 +1,11 @@
+{
+  "taskId": "8c2e399f-bc38-4684-9ae3-b95f694383a1",
+  "productId": "543ee100-642f-4ee0-ad03-3eb78b74563c",
+  "createdAt": "2026-04-06T17:11:08.124Z",
+  "strategy": "worktree",
+  "branch": "autopilot/7-bag-randomizer",
+  "baseBranch": "main",
+  "baseCommit": "38abd6cdd230a96a172c593b749380b09c64a055",
+  "status": "active",
+  "isolatedPort": 4200
+}
